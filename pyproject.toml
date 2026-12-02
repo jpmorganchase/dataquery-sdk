@@ -76,6 +76,10 @@ docs = [
 pandas = [
     "pandas>=2.0.0",
 ]
+parquet = [
+    "pandas>=2.0.0",
+    "pyarrow>=14.0.0",
+]
 mcp = [
     "fastmcp>=2.14,<4",
     # Security floor for a transitive dependency (via mcp[crypto]): earlier
@@ -94,6 +98,7 @@ all = [
     "mkdocstrings[python]>=0.24.0",
     "mike>=1.1.0",
     "pandas>=2.0.0",
+    "pyarrow>=14.0.0",
     "fastmcp>=2.14,<4",
     "pyjwt>=2.15.0",
     "pip-audit>=2.7.0",

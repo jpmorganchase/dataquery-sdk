@@ -1000,3 +1000,54 @@ def test_missing_env_file_is_an_error(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", ["dataquery", "--env-file", str(tmp_path / "typo.env"), "config", "validate"])
     assert cli.main() == 1
     assert "--env-file not found" in capsys.readouterr().out
+
+
+def test_parquet_export_timeseries_roundtrip(tmp_path):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    from dataquery.export import export_timeseries_parquet
+
+    out = tmp_path / "ts.parquet"
+    info = export_timeseries_parquet(_ts_page(["A", "B"]), str(out))
+    assert info == {"path": str(out), "rows": 2}
+    df = pd.read_parquet(out)
+    assert list(df["instrument_id"]) == ["A", "B"]
+    assert list(df["value"]) == [1.0, 1.0]
+
+
+def test_parquet_export_grid_roundtrip(tmp_path):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    from dataquery.export import export_grid_parquet
+
+    resp = {"series": [{"expr": "E1", "records": [{"a": 1, "b": 2.5}, {"a": 3, "c": "x"}]}]}
+    out = tmp_path / "grid.parquet"
+    assert export_grid_parquet(resp, str(out))["rows"] == 2
+    df = pd.read_parquet(out)
+    assert set(df.columns) == {"expression", "a", "b", "c"}
+
+
+def test_parquet_export_rejects_stdout_and_empty(tmp_path):
+    from dataquery.export import export_grid_parquet, export_timeseries_parquet
+    from dataquery.types.exceptions import DataQueryError
+
+    with pytest.raises(DataQueryError, match="stdout"):
+        export_timeseries_parquet(_ts_page(["A"]), "-")
+    with pytest.raises(DataQueryError, match="No grid series"):
+        export_grid_parquet({"series": []}, str(tmp_path / "g.parquet"))
+
+
+@pytest.mark.asyncio
+async def test_cli_group_timeseries_output_parquet(monkeypatch, capsys, tmp_path):
+    pytest.importorskip("pyarrow")
+    out = tmp_path / "g.parquet"
+    args = _parser().parse_args(
+        ["group-timeseries", "--group-id", "G", "--attributes", "TR", "--output-parquet", str(out)]
+    )
+    monkeypatch.setattr(cli, "DataQuery", MagicMock(return_value=_fake_dq_for_group_ts(_ts_page(["A"]))))
+
+    assert await cli.cmd_group_timeseries(args) == 0
+    stdout = capsys.readouterr().out
+    assert out.exists()
+    assert f"Parquet exported: {out} (1 rows)" in stdout
+    assert '"parquet_rows": 1' in stdout

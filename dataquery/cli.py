@@ -53,6 +53,7 @@ def _print_endpoint_result(
     payload: Any,
     *,
     csv_info: Optional[Dict[str, Any]] = None,
+    parquet_info: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Print summary line(s) followed by ``--- JSON ---`` + raw JSON payload."""
     data = _to_dict(payload)
@@ -60,6 +61,9 @@ def _print_endpoint_result(
     if csv_info:
         envelope["csv_exported"] = csv_info.get("path", "stdout")
         envelope["csv_rows"] = csv_info.get("rows", 0)
+    if parquet_info:
+        envelope["parquet_exported"] = parquet_info.get("path", "")
+        envelope["parquet_rows"] = parquet_info.get("rows", 0)
 
     print(summary)
     info = data.get("info") if isinstance(data, dict) else None
@@ -68,6 +72,8 @@ def _print_endpoint_result(
         print(f"Server info: [{info.get('code')}] {info.get('description') or info.get('message')}")
     if csv_info:
         print(f"CSV exported: {envelope['csv_exported']} ({envelope['csv_rows']} rows)")
+    if parquet_info:
+        print(f"Parquet exported: {envelope['parquet_exported']} ({envelope['parquet_rows']} rows)")
     print("\n--- JSON ---")
     print(json.dumps(envelope, indent=2, default=str))
 
@@ -332,6 +338,12 @@ def create_parser() -> argparse.ArgumentParser:
             default=None,
             help="Export time-series results to CSV (use '-' for stdout)",
         )
+        p.add_argument(
+            "--output-parquet",
+            metavar="FILE",
+            default=None,
+            help="Export time-series results to Parquet (requires dataquery-sdk[parquet])",
+        )
 
     p_gsearch = subparsers.add_parser("groups-search", help="Search datasets by keyword")
     p_gsearch.add_argument("--keywords", required=True)
@@ -406,6 +418,12 @@ def create_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         default=None,
         help="Export grid results to CSV (use '-' for stdout)",
+    )
+    p_grid.add_argument(
+        "--output-parquet",
+        metavar="FILE",
+        default=None,
+        help="Export grid results to Parquet (requires dataquery-sdk[parquet])",
     )
 
     subparsers.add_parser("heartbeat", help="Check if DataQuery is running")
@@ -945,6 +963,15 @@ def _maybe_export_csv(resp: Any, output_csv: Optional[str], is_grid: bool = Fals
     return info
 
 
+def _maybe_export_parquet(resp: Any, output_parquet: Optional[str], is_grid: bool = False) -> Optional[Dict[str, Any]]:
+    if not output_parquet:
+        return None
+    from .export import export_grid_parquet, export_timeseries_parquet
+
+    exporter = export_grid_parquet if is_grid else export_timeseries_parquet
+    return exporter(resp, output_parquet)
+
+
 async def cmd_group_timeseries(args: argparse.Namespace) -> int:
     attributes = args.attributes
     async with DataQuery(args.env_file) as dq:
@@ -956,8 +983,12 @@ async def cmd_group_timeseries(args: argparse.Namespace) -> int:
         )
         resp, warning = await _collect_all_pages(dq, resp, args.page)
     csv_info = _maybe_export_csv(resp, args.output_csv)
+    parquet_info = _maybe_export_parquet(resp, args.output_parquet)
     _print_endpoint_result(
-        _with_warning(_timeseries_summary("Group time-series", resp), warning), resp, csv_info=csv_info
+        _with_warning(_timeseries_summary("Group time-series", resp), warning),
+        resp,
+        csv_info=csv_info,
+        parquet_info=parquet_info,
     )
     return 1 if warning else 0
 
@@ -972,8 +1003,12 @@ async def cmd_instrument_timeseries(args: argparse.Namespace) -> int:
         )
         resp, warning = await _collect_all_pages(dq, resp, args.page)
     csv_info = _maybe_export_csv(resp, args.output_csv)
+    parquet_info = _maybe_export_parquet(resp, args.output_parquet)
     _print_endpoint_result(
-        _with_warning(_timeseries_summary("Instrument time-series", resp), warning), resp, csv_info=csv_info
+        _with_warning(_timeseries_summary("Instrument time-series", resp), warning),
+        resp,
+        csv_info=csv_info,
+        parquet_info=parquet_info,
     )
     return 1 if warning else 0
 
@@ -986,8 +1021,12 @@ async def cmd_expression_timeseries(args: argparse.Namespace) -> int:
         )
         resp, warning = await _collect_all_pages(dq, resp, args.page)
     csv_info = _maybe_export_csv(resp, args.output_csv)
+    parquet_info = _maybe_export_parquet(resp, args.output_parquet)
     _print_endpoint_result(
-        _with_warning(_timeseries_summary("Expression time-series", resp), warning), resp, csv_info=csv_info
+        _with_warning(_timeseries_summary("Expression time-series", resp), warning),
+        resp,
+        csv_info=csv_info,
+        parquet_info=parquet_info,
     )
     return 1 if warning else 0
 
@@ -1011,7 +1050,8 @@ async def cmd_grid_data(args: argparse.Namespace) -> int:
         if s.get("errorMessage") or s.get("errorCode"):
             summary += f"\nServer error for {s.get('expr')}: [{s.get('errorCode')}] {s.get('errorMessage')}"
     csv_info = _maybe_export_csv(resp, args.output_csv, is_grid=True)
-    _print_endpoint_result(summary, resp, csv_info=csv_info)
+    parquet_info = _maybe_export_parquet(resp, args.output_parquet, is_grid=True)
+    _print_endpoint_result(summary, resp, csv_info=csv_info, parquet_info=parquet_info)
     return 0
 
 

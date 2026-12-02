@@ -78,3 +78,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `dataquery auth test` prints `Authentication successful.` on success instead of exiting silently
 
+## [Unreleased]
+### Added
+- Parquet export: `export_timeseries_parquet` / `export_grid_parquet` in `dataquery.export` and a `--output-parquet FILE` flag on the time-series and `grid-data` CLI commands. Install with `pip install 'dataquery-sdk[parquet]'`
