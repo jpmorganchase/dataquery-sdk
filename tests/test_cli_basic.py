@@ -1,4 +1,6 @@
 import argparse
+import csv
+import io
 import json
 import os
 import sys
@@ -846,6 +848,50 @@ async def test_cli_group_timeseries_follows_every_page_into_csv(monkeypatch, tmp
     assert "Group time-series: 3 instrument(s), 3 data point(s)" in out
     assert "More pages available" not in out
     assert len(out_csv.read_text().strip().splitlines()) == 4  # header + 3 rows
+
+
+@pytest.mark.asyncio
+async def test_cli_group_timeseries_stdout_is_csv_when_a_page_fails(monkeypatch, capsys):
+    from dataquery.types.exceptions import APIResponseError
+
+    args = _parser().parse_args(["group-timeseries", "--group-id", "G", "--attributes", "TR", "--output-csv", "-"])
+    first = _ts_page(["A"], next_link="/group/time-series?group-id=G&page=t2")
+    fake_dq = _fake_dq_for_group_ts(first, APIResponseError("Page failed"))
+    monkeypatch.setattr(cli, "DataQuery", MagicMock(return_value=fake_dq))
+
+    assert await cli.cmd_group_timeseries(args) == 1
+    output = capsys.readouterr()
+    rows = list(csv.DictReader(io.StringIO(output.out)))
+    assert [(row["date"], row["value"]) for row in rows] == [("20240101", "1.0")]
+    assert "INCOMPLETE: page 2 failed" in output.err
+
+
+@pytest.mark.asyncio
+async def test_cli_grid_data_stdout_is_only_csv(monkeypatch, capsys):
+    args = _parser().parse_args(["grid-data", "--grid-id", "G", "--output-csv", "-"])
+    fake_dq = MagicMock()
+    fake_dq.__aenter__ = AsyncMock(return_value=fake_dq)
+    fake_dq.__aexit__ = AsyncMock(return_value=None)
+    fake_dq.get_grid_data_async = AsyncMock(
+        return_value={"series": [{"expr": "TEST", "records": [{"date": "20240101", "value": 1}]}]}
+    )
+    monkeypatch.setattr(cli, "DataQuery", MagicMock(return_value=fake_dq))
+
+    assert await cli.cmd_grid_data(args) == 0
+    output = capsys.readouterr()
+    assert list(csv.reader(io.StringIO(output.out))) == [
+        ["expression", "date", "value"],
+        ["TEST", "20240101", "1"],
+    ]
+    assert "CSV exported: stdout (1 rows)" in output.err
+
+
+@pytest.mark.asyncio
+async def test_cli_grid_data_stdout_csv_validation_error_leaves_stdout_empty(capsys):
+    assert await cli.cmd_grid_data(_parser().parse_args(["grid-data", "--output-csv", "-"])) == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "Provide --expr or --grid-id" in output.err
 
 
 @pytest.mark.asyncio

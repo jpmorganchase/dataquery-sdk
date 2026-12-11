@@ -9,7 +9,7 @@ import os
 import sys
 from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TextIO
 from urllib.parse import parse_qs, urlsplit
 
 from dataquery import DataQuery
@@ -54,31 +54,36 @@ def _print_endpoint_result(
     *,
     csv_info: Optional[Dict[str, Any]] = None,
 ) -> None:
-    """Print summary line(s) followed by ``--- JSON ---`` + raw JSON payload."""
+    """Print the response summary and payload, or reserve stdout for CSV."""
     data = _to_dict(payload)
     envelope: Dict[str, Any] = {"status": "success", "data": data}
+    csv_content = csv_info.get("content") if csv_info else None
+    diagnostics = sys.stderr if csv_content is not None else sys.stdout
+    if csv_content is not None:
+        sys.stdout.write(csv_content)
     if csv_info:
         envelope["csv_exported"] = csv_info.get("path", "stdout")
         envelope["csv_rows"] = csv_info.get("rows", 0)
 
-    print(summary)
-    info = data.get("info") if isinstance(data, dict) else None
+    print(summary, file=diagnostics)
+    info = data.get("info")
     if isinstance(info, dict) and (info.get("description") or info.get("message")):
         # e.g. 204 "no content": the call succeeded but matched nothing.
-        print(f"Server info: [{info.get('code')}] {info.get('description') or info.get('message')}")
+        print(f"Server info: [{info.get('code')}] {info.get('description') or info.get('message')}", file=diagnostics)
     if csv_info:
-        print(f"CSV exported: {envelope['csv_exported']} ({envelope['csv_rows']} rows)")
-    print("\n--- JSON ---")
-    print(json.dumps(envelope, indent=2, default=str))
+        print(f"CSV exported: {envelope['csv_exported']} ({envelope['csv_rows']} rows)", file=diagnostics)
+    if csv_content is None:
+        print("\n--- JSON ---")
+        print(json.dumps(envelope, indent=2, default=str))
 
 
-def _print_error(message: str, *, suggestion: Optional[str] = None) -> None:
+def _print_error(message: str, *, suggestion: Optional[str] = None, json_output: Optional[TextIO] = None) -> None:
     envelope: Dict[str, Any] = {"status": "error", "error_description": message}
     if suggestion:
         envelope["suggestion"] = suggestion
     print(message, file=sys.stderr)
-    print("\n--- JSON ---")
-    print(json.dumps(envelope, indent=2))
+    print("\n--- JSON ---", file=json_output)
+    print(json.dumps(envelope, indent=2), file=json_output)
 
 
 _MCP_CREDENTIAL_FLAGS = (
@@ -939,10 +944,7 @@ def _maybe_export_csv(resp: Any, output_csv: Optional[str], is_grid: bool = Fals
     from .export import export_grid_csv, export_timeseries_csv
 
     exporter = export_grid_csv if is_grid else export_timeseries_csv
-    info = exporter(resp, output_csv)
-    if info.get("content"):
-        print(info["content"])
-    return info
+    return exporter(resp, output_csv)
 
 
 async def cmd_group_timeseries(args: argparse.Namespace) -> int:
@@ -997,6 +999,7 @@ async def cmd_grid_data(args: argparse.Namespace) -> int:
         _print_error(
             "Provide --expr or --grid-id for grid data.",
             suggestion="Example: --expr 'DBGRID(EQTY,2823 HK,ABS_REL,ATMF,CLOSE,VOL)'",
+            json_output=sys.stderr if args.output_csv == "-" else None,
         )
         return 1
     async with DataQuery(args.env_file) as dq:
@@ -1311,10 +1314,11 @@ def main() -> int:
     if not args.command:
         parser.print_help()
         return 1
+    json_output = sys.stderr if getattr(args, "output_csv", None) == "-" else None
     if args.env_file and not Path(args.env_file).is_file():
         # The loader skips a missing file silently, which would quietly fall
         # back to other settings (e.g. ~/.dataquery/.env) for a mistyped path.
-        _print_error(f"--env-file not found: {args.env_file}")
+        _print_error(f"--env-file not found: {args.env_file}", json_output=json_output)
         return 1
     if args.command == "config":
         return main_sync(args)
@@ -1334,7 +1338,7 @@ def main() -> int:
     try:
         return asyncio.run(handler(args))
     except DataQueryError as exc:
-        _print_error(str(exc), suggestion=getattr(exc, "suggestion", None))
+        _print_error(str(exc), suggestion=getattr(exc, "suggestion", None), json_output=json_output)
         return 1
 
 
