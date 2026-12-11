@@ -1083,7 +1083,11 @@ class DataQuery:
         total_elapsed = time.time() - operation_start
         total_minutes = total_elapsed / 60.0
 
-        chunks_with_errors = [f"{c['start_date']}-{c['end_date']}" for c in chunk_results if "error" in c]
+        chunks_with_errors = [
+            f"{chunk['start_date']}-{chunk['end_date']}"
+            for chunk in chunk_results
+            if "error" in chunk or chunk["report"]["status"] == "error"
+        ]
         status: Literal["success", "error", "partial"]
         if total_failed == 0 and not chunks_with_errors:
             status = "success"
