@@ -900,8 +900,13 @@ async def _collect_all_pages(dq: Any, resp: Any, page: Optional[str]) -> tuple[A
     last = resp
     pages = 1
     warning: Optional[str] = None
-    while last.has_next_page():
+    visited: set[str] = set()
+    while next_link := last.get_next_link():
         try:
+            # Match iter_pages: never fetch the same next link twice.
+            if next_link in visited:
+                raise DataQueryError("Pagination stopped at a repeated next link")
+            visited.add(next_link)
             nxt = await dq.get_next_page_async(last)
         except DataQueryError as exc:
             total = resp.items or "?"

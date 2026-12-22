@@ -849,6 +849,30 @@ async def test_cli_group_timeseries_follows_every_page_into_csv(monkeypatch, tmp
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("tokens", [("b", "b"), ("b", "c", "b")])
+async def test_cli_group_timeseries_stops_before_refetching_a_page(monkeypatch, tmp_path, capsys, tokens):
+    import csv
+
+    out_csv = tmp_path / "partial.csv"
+    args = _parser().parse_args(
+        ["group-timeseries", "--group-id", "G", "--attributes", "TR", "--output-csv", str(out_csv)]
+    )
+    ids = ["A", "B", "C"][: len(tokens)]
+    pages = [_ts_page([key], next_link=f"/group/time-series?page={token}") for key, token in zip(ids, tokens)]
+    # A final duplicate bounds the test even if the CLI follows the same URL again.
+    fake_dq = _fake_dq_for_group_ts(*pages, _ts_page(["B"]))
+    monkeypatch.setattr(cli, "DataQuery", MagicMock(return_value=fake_dq))
+
+    assert await cli.cmd_group_timeseries(args) == 1
+    assert fake_dq.get_next_page_async.await_count == len(tokens) - 1
+    output = capsys.readouterr()
+    assert "INCOMPLETE" in output.out + output.err
+    assert "repeated next link" in output.out + output.err
+    with out_csv.open(newline="", encoding="utf-8") as handle:
+        assert [row["instrument_id"] for row in csv.DictReader(handle)] == ids
+
+
+@pytest.mark.asyncio
 async def test_cli_group_timeseries_with_page_reports_the_next_token(monkeypatch, capsys):
     args = _parser().parse_args(["group-timeseries", "--group-id", "G", "--attributes", "TR", "--page", "tok1"])
     fake_dq = _fake_dq_for_group_ts(_ts_page(["A"], next_link="/group/time-series?group-id=G&page=tok2"))
