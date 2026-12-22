@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List
 
 from .types.exceptions import DataQueryError
 
@@ -103,7 +103,12 @@ def export_timeseries_csv(response: Any, output_path: str) -> Dict[str, Any]:
 
 
 def export_grid_csv(response: Any, output_path: str) -> Dict[str, Any]:
-    """Flatten a grid-data response into a CSV file (or stdout when path is ``-``)."""
+    """Flatten a grid-data response into a CSV file (or stdout when path is ``-``).
+
+    The series expression owns the first column. A record field named
+    ``expression`` is exported as ``record_expression``, adding _2, _3, etc.
+    when needed to avoid overwriting another field.
+    """
     data = _to_dict(response)
     series = data.get("series") or []
     if not series:
@@ -111,39 +116,51 @@ def export_grid_csv(response: Any, output_path: str) -> Dict[str, Any]:
             "No grid series found in the response to export.",
         )
 
-    all_rows: List[Dict[str, Any]] = []
+    # Choose one alias across the entire export, including fields first seen in later series.
+    columns: Dict[str, None] = {}
+    records = []
     for s in series:
         expr = s.get("expr") or s.get("expression", "")
         for record in s.get("records", []) or []:
             if isinstance(record, dict):
-                row: Dict[str, Any] = {"expression": expr}
-                row.update(record)
-                all_rows.append(row)
+                records.append((expr, record))
+                for key in record:
+                    columns.setdefault(key, None)
 
-    if not all_rows:
+    if not records:
         raise DataQueryError(
             "Grid series found but no records to export.",
         )
 
-    seen: Dict[str, None] = {}
-    for row in all_rows:
-        for key in row:
-            seen.setdefault(key, None)
-    fieldnames = list(seen)
+    alias = "record_expression"
+    suffix = 2
+    while alias in columns:
+        alias = f"record_expression_{suffix}"
+        suffix += 1
+
+    fieldnames = ["expression", *(alias if key == "expression" else key for key in columns)]
+
+    def csv_rows() -> Iterator[Dict[str, Any]]:
+        for expression, values in records:
+            row = values.copy()
+            if "expression" in row:
+                row[alias] = row["expression"]
+            row["expression"] = expression
+            yield row
 
     if output_path == "-":
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(all_rows)
-        return {"path": "stdout", "rows": len(all_rows), "content": buf.getvalue()}
+        writer.writerows(csv_rows())
+        return {"path": "stdout", "rows": len(records), "content": buf.getvalue()}
 
     try:
         with open(output_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerows(all_rows)
+            writer.writerows(csv_rows())
     except OSError as exc:
         raise DataQueryError(f"Failed to write CSV to {output_path}: {exc}") from exc
 
-    return {"path": output_path, "rows": len(all_rows)}
+    return {"path": output_path, "rows": len(records)}
