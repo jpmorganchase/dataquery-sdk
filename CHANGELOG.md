@@ -78,3 +78,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `dataquery auth test` prints `Authentication successful.` on success instead of exiting silently
 
+## [Unreleased]
+### Fixed
+- Time-series CLI commands stop at a repeated next link, retain the pages already fetched and report an incomplete result with exit code 1.
