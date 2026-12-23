@@ -15,6 +15,7 @@ import structlog  # noqa: E402
 
 from dataquery.core import _mixins as mixins_mod  # noqa: E402
 from dataquery.core._mixins import DataFrameMixin  # noqa: E402
+from dataquery.types.models import FileInfo  # noqa: E402
 
 
 class _DF(DataFrameMixin):
@@ -206,6 +207,27 @@ def test_time_series_empty_returns_typed_columns(df):
     out = df.time_series_to_dataframe({"instruments": []})
     assert len(out) == 0
     assert list(out.columns) == DataFrameMixin._TS_CORE_COLUMNS
+
+
+@pytest.mark.parametrize("ids", [["0007", "7"], ["0007", "7", "ABC"], ["0007", "7", "ABC", "3"]])
+def test_files_to_dataframe_preserves_file_group_ids(df, ids):
+    files = [FileInfo(file_group_id=value) for value in ids]
+    assert df.files_to_dataframe(files)["file_group_id"].tolist() == ids
+
+
+def test_files_to_dataframe_preserves_raw_ids_and_missing_values(df):
+    rows = [{"file-group-id": value, "file_size": "100"} for value in ["0007", "7", "3", None]]
+    out = df.files_to_dataframe(rows)
+    assert out["file-group-id"].iloc[:3].tolist() == ["0007", "7", "3"]
+    assert pd.isna(out["file-group-id"].iloc[3])
+    assert out["file_size"].tolist() == [100] * 4
+
+
+def test_to_dataframe_allows_explicit_numeric_file_group_ids(df):
+    rows = [{"file_group_id": "0007", "other_file_group_id": "0042"}]
+    out = df.to_dataframe(rows, numeric_columns=["file_group_id"])
+    assert out["file_group_id"].tolist() == [7]
+    assert out["other_file_group_id"].tolist() == [42]
 
 
 def test_files_to_dataframe_unwraps_container(df):
