@@ -783,7 +783,7 @@ class DataFrameMixin:
                 df = pd.DataFrame(columns=columns)
         else:
             records = list(payload) if isinstance(payload, (list, tuple)) else [payload]
-            df = pd.DataFrame(records)
+            df = pd.DataFrame([r.model_dump() if hasattr(r, "model_dump") else r for r in records])
 
         if "date" in df.columns:
             df["date"] = pd.to_datetime(df["date"], errors="coerce")
