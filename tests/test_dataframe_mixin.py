@@ -4,6 +4,7 @@ Pure transformation logic — exercised with plain dicts/lists/objects so it
 needs no HTTP client. Skipped when pandas is not installed.
 """
 
+from collections import namedtuple
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -15,6 +16,7 @@ import structlog  # noqa: E402
 
 from dataquery.core import _mixins as mixins_mod  # noqa: E402
 from dataquery.core._mixins import DataFrameMixin  # noqa: E402
+from dataquery.types.models import TimeSeriesDataPoint  # noqa: E402
 
 
 class _DF(DataFrameMixin):
@@ -156,6 +158,25 @@ def test_time_series_to_dataframe_reads_data_attr(df):
     assert len(out) == 1
     assert pd.api.types.is_datetime64_any_dtype(out["date"])
     assert pd.api.types.is_numeric_dtype(out["value"])
+
+
+def test_time_series_flat_models_match_dicts(df):
+    points = [
+        TimeSeriesDataPoint(date="20240115", value=10.5, source="A"),
+        TimeSeriesDataPoint(date="20240116", value=11.0, source="B"),
+    ]
+    expected = df.time_series_to_dataframe([point.model_dump() for point in points])
+    pd.testing.assert_frame_equal(df.time_series_to_dataframe(points), expected)
+    pd.testing.assert_frame_equal(df.time_series_to_dataframe(points[0]), expected.iloc[:1])
+
+
+def test_time_series_flat_rows_with_model_dump_column(df):
+    Row = namedtuple("Row", "date value model_dump")
+    row = Row("20241001", 2.5, "A")
+    expected = df.time_series_to_dataframe([row._asdict()])
+
+    for record in (row, pd.Series(row._asdict())):
+        pd.testing.assert_frame_equal(df.time_series_to_dataframe([record]), expected)
 
 
 def _nested_ts_response():
