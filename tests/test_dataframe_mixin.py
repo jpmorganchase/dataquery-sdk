@@ -4,6 +4,7 @@ Pure transformation logic — exercised with plain dicts/lists/objects so it
 needs no HTTP client. Skipped when pandas is not installed.
 """
 
+from collections import namedtuple
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -167,6 +168,15 @@ def test_time_series_flat_models_match_dicts(df):
     expected = df.time_series_to_dataframe([point.model_dump() for point in points])
     pd.testing.assert_frame_equal(df.time_series_to_dataframe(points), expected)
     pd.testing.assert_frame_equal(df.time_series_to_dataframe(points[0]), expected.iloc[:1])
+
+
+def test_time_series_flat_rows_with_model_dump_column(df):
+    Row = namedtuple("Row", "date value model_dump")
+    row = Row("20241001", 2.5, "A")
+    expected = df.time_series_to_dataframe([row._asdict()])
+
+    for record in (row, pd.Series(row._asdict())):
+        pd.testing.assert_frame_equal(df.time_series_to_dataframe([record]), expected)
 
 
 def _nested_ts_response():
