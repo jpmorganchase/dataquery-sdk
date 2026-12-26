@@ -1080,8 +1080,17 @@ class DataFrameMixin:
                 except (ValueError, TypeError, AttributeError):
                     pass
 
-            # File group IDs are opaque strings. Explicit numeric_columns ran above.
-            if column in ("file_group_id", "file-group-id"):
+            # Catalog IDs and their API aliases are strings. Explicit numeric_columns ran above.
+            if column in {
+                "file_group_id",
+                "file-group-id",
+                "group_id",
+                "group-id",
+                "instrument_id",
+                "instrument-id",
+                "attribute_id",
+                "attribute-id",
+            }:
                 continue
 
             if any(hint in column_lower for hint in _NUMERIC_HINTS):

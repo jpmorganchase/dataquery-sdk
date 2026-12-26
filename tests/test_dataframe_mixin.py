@@ -15,7 +15,7 @@ import structlog  # noqa: E402
 
 from dataquery.core import _mixins as mixins_mod  # noqa: E402
 from dataquery.core._mixins import DataFrameMixin  # noqa: E402
-from dataquery.types.models import FileInfo  # noqa: E402
+from dataquery.types.models import Attribute, FileInfo, Group, Instrument  # noqa: E402
 
 
 class _DF(DataFrameMixin):
@@ -221,6 +221,24 @@ def test_files_to_dataframe_preserves_raw_ids_and_missing_values(df):
     assert out["file-group-id"].iloc[:3].tolist() == ["0007", "7", "3"]
     assert pd.isna(out["file-group-id"].iloc[3])
     assert out["file_size"].tolist() == [100] * 4
+
+
+def test_catalog_models_preserve_string_ids(df):
+    ids = ["0007", "7", "ABC", "3"]
+    groups = [Group(group_id=value) for value in ids]
+    instruments = [Instrument(item=i, instrument_id=value, instrument_name="Test") for i, value in enumerate(ids)]
+    attributes = [Attribute(attribute_id=value) for value in ids]
+
+    assert df.groups_to_dataframe(groups)["group_id"].tolist() == ids
+    assert df.instruments_to_dataframe(instruments)["instrument_id"].tolist() == ids
+    assert df.to_dataframe(attributes)["attribute_id"].tolist() == ids
+
+
+@pytest.mark.parametrize("alias", ["group-id", "instrument-id", "attribute-id"])
+def test_catalog_aliases_preserve_string_ids_unless_explicitly_numeric(df, alias):
+    rows = [{alias: "0007"}, {alias: "7"}]
+    assert df.to_dataframe(rows)[alias].tolist() == ["0007", "7"]
+    assert df.to_dataframe(rows, numeric_columns=[alias])[alias].tolist() == [7, 7]
 
 
 def test_to_dataframe_allows_explicit_numeric_file_group_ids(df):
