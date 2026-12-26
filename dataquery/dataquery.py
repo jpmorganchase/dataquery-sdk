@@ -1086,7 +1086,7 @@ class DataQuery:
         chunks_with_errors = [
             f"{chunk['start_date']}-{chunk['end_date']}"
             for chunk in chunk_results
-            if "error" in chunk or chunk["report"]["status"] == "error"
+            if "error" in chunk or chunk["report"]["status"] in ("error", "partial")
         ]
         status: Literal["success", "error", "partial"]
         if total_failed == 0 and not chunks_with_errors:
