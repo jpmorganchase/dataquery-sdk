@@ -734,7 +734,7 @@ class DataFrameMixin:
         files: Union[List["FileInfo"], "FileList"],
         include_metadata: bool = False,
     ) -> "pd.DataFrame":
-        """Convert a files response to a DataFrame."""
+        """Convert a files response to a DataFrame, preserving file group IDs as supplied."""
         if hasattr(files, "file_group_ids"):
             files = files.file_group_ids
 
@@ -1079,6 +1079,21 @@ class DataFrameMixin:
                         continue
                 except (ValueError, TypeError, AttributeError):
                     pass
+
+            # Catalog IDs and their API aliases are strings. Explicit numeric_columns ran above.
+            if column in {
+                "file_group_id",
+                "file-group-id",
+                "group_id",
+                "group-id",
+                "instrument_id",
+                "instrument-id",
+                "attribute_id",
+                "attribute-id",
+                "column_id",
+                "columnId",
+            }:
+                continue
 
             if any(hint in column_lower for hint in _NUMERIC_HINTS):
                 try:
