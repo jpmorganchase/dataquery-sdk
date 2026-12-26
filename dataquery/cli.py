@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import getpass
 import importlib.util
+import io
 import json
 import os
 import sys
@@ -60,6 +61,10 @@ def _print_endpoint_result(
     csv_content = csv_info.get("content") if csv_info else None
     diagnostics = sys.stderr if csv_content is not None else sys.stdout
     if csv_content is not None:
+        # The CSV writer already supplies record terminators. Prevent a text
+        # stream (notably Windows stdout) from translating embedded newlines.
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(newline="")
         sys.stdout.write(csv_content)
     if csv_info:
         envelope["csv_exported"] = csv_info.get("path", "stdout")

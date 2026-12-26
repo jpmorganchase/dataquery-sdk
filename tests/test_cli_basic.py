@@ -887,6 +887,36 @@ async def test_cli_grid_data_stdout_is_only_csv(monkeypatch, capsys):
 
 
 @pytest.mark.asyncio
+async def test_cli_grid_data_stdout_preserves_csv_newlines(monkeypatch, tmp_path):
+    value = '日本語, "quoted"\r\nnext line'
+    fake_dq = MagicMock()
+    fake_dq.__aenter__ = AsyncMock(return_value=fake_dq)
+    fake_dq.__aexit__ = AsyncMock(return_value=None)
+    fake_dq.get_grid_data_async = AsyncMock(
+        return_value={"series": [{"expr": "TEST", "records": [{"date": "20240101", "value": value}]}]}
+    )
+    monkeypatch.setattr(cli, "DataQuery", MagicMock(return_value=fake_dq))
+    args = ["grid-data", "--grid-id", "G", "--output-csv"]
+    named_file = tmp_path / "grid.csv"
+    assert await cli.cmd_grid_data(_parser().parse_args([*args, str(named_file)])) == 0
+
+    raw = io.BytesIO()
+    # Exercise Windows-style translation on every OS.
+    with io.TextIOWrapper(raw, encoding="utf-8", newline="\r\n") as translated_stdout:
+        with monkeypatch.context() as m:
+            m.setattr(sys, "stdout", translated_stdout)
+            assert await cli.cmd_grid_data(_parser().parse_args([*args, "-"])) == 0
+            translated_stdout.flush()
+            stdout_bytes = raw.getvalue()
+
+    assert stdout_bytes == named_file.read_bytes()
+    assert list(csv.reader(io.StringIO(stdout_bytes.decode("utf-8"), newline=""))) == [
+        ["expression", "date", "value"],
+        ["TEST", "20240101", value],
+    ]
+
+
+@pytest.mark.asyncio
 async def test_cli_grid_data_stdout_csv_validation_error_leaves_stdout_empty(capsys):
     assert await cli.cmd_grid_data(_parser().parse_args(["grid-data", "--output-csv", "-"])) == 1
     output = capsys.readouterr()
