@@ -208,6 +208,28 @@ def test_time_series_empty_returns_typed_columns(df):
     assert list(out.columns) == DataFrameMixin._TS_CORE_COLUMNS
 
 
+@pytest.mark.parametrize("identifier_field", ["series", "data", "time_series"])
+@pytest.mark.parametrize("as_list", [False, True])
+def test_time_series_flat_observation_with_wrapper_named_identifier(df, identifier_field, as_list):
+    row = {identifier_field: "ABC", "date": "20241001", "value": 2.5}
+    out = df.time_series_to_dataframe([row] if as_list else row)
+    assert list(out.columns) == [identifier_field, "date", "value"]
+    assert len(out) == 1
+    assert out.loc[0, identifier_field] == "ABC"
+    assert out.loc[0, "date"] == pd.Timestamp("2024-10-01")
+    assert out.loc[0, "value"] == 2.5
+
+
+@pytest.mark.parametrize("wrapper_key", ["data", "series", "time_series"])
+def test_time_series_wrapper_dict_still_unwraps(df, wrapper_key):
+    row = {"series": "ABC", "date": "20241001", "value": 2.5}
+    out = df.time_series_to_dataframe({wrapper_key: [row]})
+    assert list(out.columns) == ["series", "date", "value"]
+    assert out.loc[0, "series"] == "ABC"
+    assert out.loc[0, "date"] == pd.Timestamp("2024-10-01")
+    assert out.loc[0, "value"] == 2.5
+
+
 def test_files_to_dataframe_unwraps_container(df):
     container = SimpleNamespace(file_group_ids=[{"file_group_id": "f1", "file_size": "100"}])
     out = df.files_to_dataframe(container)

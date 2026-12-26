@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -804,6 +805,8 @@ class DataFrameMixin:
 
     def _unwrap_time_series(self, time_series: Any) -> Any:
         """Pull the data payload out of a response wrapper."""
+        if self._is_time_series_observation(time_series):
+            return time_series
         instruments = self._ts_get(time_series, "instruments")
         if instruments is not None:
             return instruments
@@ -812,6 +815,13 @@ class DataFrameMixin:
             if value is not None:
                 return value
         return time_series
+
+    @staticmethod
+    def _is_time_series_observation(value: Any) -> bool:
+        """Return True when the value is a single observation row, not a response wrapper."""
+        if isinstance(value, Mapping):
+            return "date" in value and "value" in value
+        return hasattr(value, "date") and hasattr(value, "value")
 
     def _as_instrument_list(self, payload: Any) -> Optional[List[Any]]:
         """Return the payload as a list of instruments, or ``None`` if it is flat."""
