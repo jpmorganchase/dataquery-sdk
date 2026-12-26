@@ -1090,6 +1090,8 @@ class DataFrameMixin:
                 "instrument-id",
                 "attribute_id",
                 "attribute-id",
+                "column_id",
+                "columnId",
             }:
                 continue
 

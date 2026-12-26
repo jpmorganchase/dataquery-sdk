@@ -80,4 +80,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Fixed
-- DataFrame conversion preserves leading zeros and mixed text in file group, group, instrument, and attribute IDs, including their hyphenated API aliases. To continue converting these IDs to numbers, pass the column name in `numeric_columns` to `to_dataframe`.
+- DataFrame conversion preserves leading zeros and mixed text in file group, group, instrument, attribute, and file schema column IDs, including their API aliases. To continue converting these IDs to numbers, pass the column name in `numeric_columns` to `to_dataframe`.

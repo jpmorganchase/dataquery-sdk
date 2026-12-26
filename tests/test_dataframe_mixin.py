@@ -234,7 +234,16 @@ def test_catalog_models_preserve_string_ids(df):
     assert df.to_dataframe(attributes)["attribute_id"].tolist() == ids
 
 
-@pytest.mark.parametrize("alias", ["group-id", "instrument-id", "attribute-id"])
+def test_file_schema_preserves_column_ids(df):
+    ids = ["0007", "7", "ABC", "3"]
+    file = FileInfo.model_validate(
+        {"schema": [{"columnId": value, "columnName": f"field_{value}", "dataType": "string"} for value in ids]}
+    )
+
+    assert df.to_dataframe(file.file_schema)["column_id"].tolist() == ids
+
+
+@pytest.mark.parametrize("alias", ["group-id", "instrument-id", "attribute-id", "columnId"])
 def test_catalog_aliases_preserve_string_ids_unless_explicitly_numeric(df, alias):
     rows = [{alias: "0007"}, {alias: "7"}]
     assert df.to_dataframe(rows)[alias].tolist() == ["0007", "7"]
