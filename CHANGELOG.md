@@ -78,3 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `dataquery auth test` prints `Authentication successful.` on success instead of exiting silently
 
+## [Unreleased]
+### Fixed
+- `time_series_to_dataframe` preserves date, value, and series identifier columns when a single flat observation uses `series`, `data`, or `time_series` as its identifier field.
+
