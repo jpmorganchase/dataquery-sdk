@@ -784,7 +784,16 @@ class DataFrameMixin:
                 df = pd.DataFrame(columns=columns)
         else:
             records = list(payload) if isinstance(payload, (list, tuple)) else [payload]
-            df = pd.DataFrame(records)
+            rows = []
+            for record in records:
+                if isinstance(record, Mapping) or not (
+                    callable(getattr(record, "model_dump", None)) or hasattr(record, "__dict__")
+                ):
+                    rows.append(record)
+                    continue
+                extracted = self._extract_object_data(record, flatten_nested=False)
+                rows.append(extracted or record)
+            df = pd.DataFrame(rows)
 
         if "date" in df.columns:
             df["date"] = pd.to_datetime(df["date"], errors="coerce")

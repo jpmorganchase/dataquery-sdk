@@ -15,6 +15,7 @@ import structlog  # noqa: E402
 
 from dataquery.core import _mixins as mixins_mod  # noqa: E402
 from dataquery.core._mixins import DataFrameMixin  # noqa: E402
+from dataquery.types.models import TimeSeriesDataPoint  # noqa: E402
 
 
 class _DF(DataFrameMixin):
@@ -218,6 +219,24 @@ def test_time_series_flat_observation_with_wrapper_named_identifier(df, identifi
     assert out.loc[0, identifier_field] == "ABC"
     assert out.loc[0, "date"] == pd.Timestamp("2024-10-01")
     assert out.loc[0, "value"] == 2.5
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        SimpleNamespace(series="ABC", date="20241001", value=2.5),
+        TimeSeriesDataPoint(date="20241001", value=2.5, series="ABC"),
+    ],
+    ids=["namespace", "model"],
+)
+def test_time_series_flat_object_observation_keeps_named_columns(df, record):
+    for payload in (record, [record]):
+        out = df.time_series_to_dataframe(payload)
+        assert set(out.columns) == {"series", "date", "value"}
+        assert len(out) == 1
+        assert out.loc[0, "series"] == "ABC"
+        assert out.loc[0, "date"] == pd.Timestamp("2024-10-01")
+        assert out.loc[0, "value"] == 2.5
 
 
 @pytest.mark.parametrize("wrapper_key", ["data", "series", "time_series"])

@@ -80,5 +80,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Fixed
-- `time_series_to_dataframe` preserves date, value, and series identifier columns when a single flat observation uses `series`, `data`, or `time_series` as its identifier field.
+- `time_series_to_dataframe` preserves date, value, and series identifier columns when a single flat observation uses `series`, `data`, or `time_series` as its identifier field, including namespace and Pydantic model rows.
 
