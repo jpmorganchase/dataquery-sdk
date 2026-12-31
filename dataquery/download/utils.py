@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Protocol
 
+from .. import constants as C
 from ..types.models import DownloadOptions, DownloadProgress, DownloadStatus
 
 
@@ -28,8 +29,14 @@ logger = logging.getLogger(__name__)
 
 
 def file_exists_locally(destination_dir: Path, file_group_id: str, date_str: str) -> bool:
-    """Check if a file already exists in the destination directory (heuristic match)."""
+    """Check if a file already exists in the destination directory (heuristic match).
+
+    Temporary files of unfinished downloads do not count: one can be left behind
+    when the process is killed, and the file then still has to be downloaded.
+    """
     for file_path in destination_dir.glob("*"):
+        if file_path.name.endswith(C.TEMP_SUFFIX):
+            continue
         if file_path.is_file() and file_group_id in file_path.name and date_str in file_path.name:
             return True
     return False

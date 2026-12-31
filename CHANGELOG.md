@@ -78,3 +78,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `dataquery auth test` prints `Authentication successful.` on success instead of exiting silently
 
+## [Unreleased]
+### Fixed
+- `NotificationDownloadManager` treated the `.part` file left behind by an interrupted download as an existing file and never downloaded it
