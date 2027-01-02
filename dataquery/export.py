@@ -111,13 +111,25 @@ def export_grid_csv(response: Any, output_path: str) -> Dict[str, Any]:
             "No grid series found in the response to export.",
         )
 
+    # Reserve an unused header globally, including keys from later series.
+    # Keep the original "expression" column for the series identity.
+    record_keys = {
+        key for s in series for record in s.get("records", []) or [] if isinstance(record, dict) for key in record
+    }
+    record_expression = "record_expression"
+    suffix = 2
+    while record_expression in record_keys:
+        record_expression = f"record_expression_{suffix}"
+        suffix += 1
+
     all_rows: List[Dict[str, Any]] = []
     for s in series:
         expr = s.get("expr") or s.get("expression", "")
         for record in s.get("records", []) or []:
             if isinstance(record, dict):
                 row: Dict[str, Any] = {"expression": expr}
-                row.update(record)
+                for key, value in record.items():
+                    row[record_expression if key == "expression" else key] = value
                 all_rows.append(row)
 
     if not all_rows:
